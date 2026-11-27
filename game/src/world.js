@@ -4,6 +4,14 @@
 import { ESCAPE_DISTANCE, FIELD, GRAVITY, JUMP_VELOCITY, START_GAP, START_LIVES, TURKEY_X, zoneFor } from "./config.js";
 import { makeRandom, pickRandom } from "./random.js";
 
+// Jump feel: a short grace window after leaving the ground (coyote time) and a
+// short memory for a jump pressed just before landing (jump buffering). Both
+// exist because at full sprint an oven arrives in a few frames, and a jump
+// pressed a frame early or late should still count — a fair near-miss, not a
+// stolen life.
+export const COYOTE_SECONDS = 0.1;
+export const JUMP_BUFFER_SECONDS = 0.12;
+
 export const OBSTACLE_KINDS = ["oven", "knife", "fence", "pumpkin"];
 const OBSTACLE_SIZE = {
   oven: { w: 62, h: 84, duckable: false },
@@ -28,6 +36,8 @@ export class TurkeyRunWorld {
     this.turkeyY = FIELD.groundY;
     this.velocityY = 0;
     this.grounded = true;
+    this.coyoteTimer = 0;
+    this.jumpBufferTimer = 0;
     this.ducking = false;
     this.invulnerable = 0;
     this.time = 0;
@@ -53,9 +63,17 @@ export class TurkeyRunWorld {
   }
 
   jump(sounds) {
-    if (!this.grounded || this.finished) return false;
+    if (this.finished) return false;
+    if (!this.grounded && this.coyoteTimer <= 0) {
+      // Too early to jump: remember the press briefly instead of dropping it,
+      // so step() can fire it the moment the turkey lands.
+      this.jumpBufferTimer = JUMP_BUFFER_SECONDS;
+      return false;
+    }
     this.velocityY = JUMP_VELOCITY;
     this.grounded = false;
+    this.coyoteTimer = 0;
+    this.jumpBufferTimer = 0;
     if (sounds) sounds.playJump();
     return true;
   }
@@ -110,13 +128,21 @@ export class TurkeyRunWorld {
 
     // Turkey vertical physics and ducking.
     this.ducking = Boolean(control.duck && this.grounded);
+    if (this.grounded) this.coyoteTimer = COYOTE_SECONDS;
+    else if (this.coyoteTimer > 0) this.coyoteTimer -= dt;
+    if (this.jumpBufferTimer > 0) this.jumpBufferTimer -= dt;
     if (!this.grounded) {
-      this.velocityY += GRAVITY * dt;
+      // Pressing duck mid-air dives: extra gravity pulls the turkey down fast
+      // so it can land and slide under the next knife instead of floating into it.
+      const diveBoost = control.duck ? GRAVITY * 1.6 : 0;
+      this.velocityY += (GRAVITY + diveBoost) * dt;
       this.turkeyY += this.velocityY * dt;
       if (this.turkeyY >= FIELD.groundY) {
         this.turkeyY = FIELD.groundY;
         this.velocityY = 0;
         this.grounded = true;
+        // A jump pressed just before touchdown fires now, not never.
+        if (this.jumpBufferTimer > 0) this.jump(sounds);
       }
     }
 

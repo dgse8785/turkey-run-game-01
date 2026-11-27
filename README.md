@@ -19,7 +19,9 @@ big red barn, and across Grandma's kitchen to the Freedom Gate — with
 the farmer right behind you the whole way, carving knife in hand.
 
 - **Jump** (Space / W / ↑ / click) over hot ovens, fences and pumpkins
-- **Duck & slide** (S / ↓) under flying carving knives
+- **Duck & slide** (S / ↓) under flying carving knives — pressing it mid-air
+  dives back to the ground, and jumps forgive a press a fraction early
+  (jump buffering) or late (coyote time), so near-misses stay fair
 - **Sprint** (Shift) to open the gap on the farmer, at the cost of stamina
 - Grab **corn** for points and stamina; every hit costs a life and lets
   the farmer close in — lose all 3 lives, or let him catch you, and it is
